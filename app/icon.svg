@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Applied Health Economics, RWE &amp; HTA</title>
+  <rect width="64" height="64" rx="14" fill="#0b0f17"/>
+  <path d="M24 9h16v15h15v16H40v15H24V40H9V24h15z" fill="#4f9cf9"/>
+  <path d="M9 15h15v14h14v14h17" fill="none" stroke="#0b0f17" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M9 15h15v14h14v14h17" fill="none" stroke="#f5a524" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
