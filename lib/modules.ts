@@ -120,7 +120,7 @@ export const MODULES: Module[] = [
     lastDay: 40,
     summary:
       "Interrupted time series, difference-in-differences across provinces, synthetic control, regression discontinuity, IV, program evaluation and equity.",
-    tools: ["Python", "statsmodels", "R", "fixest", "did", "sandwich", "rdrobust"],
+    tools: ["Python", "statsmodels", "R", "fixest", "did", "Synth", "ivreg"],
     capstone: "Policy brief on a provincial reimbursement change",
     days: {
       31: "Interrupted Time Series",

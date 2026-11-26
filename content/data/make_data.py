@@ -1739,6 +1739,160 @@ def make_days_31_33():
                                "uacr_rate", "uacr_rate_no_clinic"], truth, folder=TRUTH)
     print(f"  policy panel: {len(rows)} region-months, {sum(1 for r in regions if r[0] in CLINIC_ROLLOUT)} clinics")
 
+
+SC_PROVINCES = {"BC": 450_000, "AB": 330_000, "SK": 100_000, "MB": 110_000, "ON": 1_400_000, "QC": 850_000,
+                "NB": 80_000, "NS": 90_000, "PE": 15_000, "NL": 60_000}           # adults with diabetes
+SC_QUARTERS = 48                            # 2016 Q1 to 2027 Q4
+SC_POLICIES = {"ON": 32, "SK": 38}          # continuous glucose monitor coverage: ON 2024 Q1, SK 2025 Q3
+
+
+def make_days_34_36():
+    """Module 4, Days 34-36 (course scenarios, invented):
+    - provincial_diabetes_quarterly.csv: 10 provinces x 48 quarters, ED visits for glycemic emergencies among
+      adults with diabetes. Ontario starts covering continuous glucose monitors (CGM) in 2024 Q1;
+      Saskatchewan does the same in 2025 Q3. Rates follow a factor model; Ontario's loadings are a mix of
+      BC, SK and NS.
+    - young_adults_t1d_2024.csv: person-months in 2024 for young adults (21-29) with type 1 diabetes in
+      Ontario and Quebec: public drug coverage, insulin fills, ED visits for DKA. Ontario's OHIP+ covers
+      people under 25 without a private plan; Quebec's public plan covers anyone without one at any age.
+    Truth: expected values under each scenario."""
+    rng = random.Random(SEED + 34)
+    # --- synthetic control panel
+    load = {}
+    for prov in SC_PROVINCES:
+        load[prov] = (rng.uniform(3.6, 6.4), rng.uniform(0.5, 1.5), rng.uniform(-0.6, 0.6), rng.uniform(0.6, 1.4))
+    mix = {"BC": 0.4, "SK": 0.35, "NS": 0.25}
+    load["ON"] = tuple(sum(w * load[k][j] for k, w in mix.items()) for j in range(4))
+    rows, truth = [], []
+    for prov, n in SC_PROVINCES.items():
+        a, b, c, d = load[prov]
+        e = 0.0
+        for q in range(SC_QUARTERS):
+            year, qq = 2016 + q // 4, q % 4 + 1
+            f1 = -0.025 * q                                       # slow improvement in care
+            f2 = math.sin(2 * math.pi * q / 20)                   # a five-year cycle
+            covid = -0.9 if 17 <= q <= 20 else 0.0                # 2020 Q2 - 2021 Q1: people stayed away
+            e = 0.4 * e + rng.gauss(0, 0.04)
+            season = {1: 0.15, 2: -0.05, 3: -0.15, 4: 0.05}[qq]
+            cf = max(0.5, a + b * f1 + c * f2 + d * covid + season + e)
+            g = SC_POLICIES.get(prov)
+            ramp = 0.0 if g is None or q < g else 1 - math.exp(-(q - g + 1) / 3)
+            rate = cf * (1 - 0.12 * ramp)
+            visits = max(0, round(rng.gauss(rate * n / 1000, math.sqrt(rate * n / 1000))))
+            rows.append((prov, f"{year}Q{qq}", n, visits))
+            truth.append((prov, f"{year}Q{qq}", f"{rate:.4f}", f"{cf:.4f}"))
+    write("provincial_diabetes_quarterly.csv", ["province", "quarter", "adults_with_diabetes", "glycemic_ed_visits"], rows)
+    write("cgm_policy_truth.csv", ["province", "quarter", "rate_per_1000", "rate_no_cgm_policy"], truth, folder=TRUTH)
+    # --- OHIP+ young adults
+    rows, truth = [], []
+    for prov, n_people in (("ON", 20_000), ("QC", 8_000)):
+        for i in range(n_people):
+            pid = f"Y{prov}{i:05d}"
+            age0 = rng.uniform(21.0, 29.0)                        # age on 1 January 2024
+            private = rng.random() < 0.40 + 0.04 * (age0 - 25)
+            trillium = rng.random() < 0.08
+            u = rng.gauss(0, 0.08)
+            for m in range(12):
+                age = age0 + m / 12
+                if prov == "ON":
+                    public = (not private) and (age < 25 or trillium)
+                else:
+                    public = not private
+                insured = private or public
+                p_ins = min(0.99, max(0.02, 0.82 + u - 0.005 * (age - 25)))
+                p_unins = min(0.99, max(0.02, p_ins - 0.22))
+                d_ins, d_unins = 0.006 + 0.0002 * (age - 25), 0.011 + 0.0002 * (age - 25)
+                p, dk = (p_ins, d_ins) if insured else (p_unins, d_unins)
+                rows.append((pid, prov, f"2024-{m + 1:02d}-01", f"{age:.4f}", int(public), int(rng.random() < p),
+                             int(rng.random() < dk)))
+                truth.append((pid, f"2024-{m + 1:02d}-01", int(private), f"{p_ins:.4f}", f"{p_unins:.4f}",
+                              f"{d_ins:.4f}", f"{d_unins:.4f}"))
+    write("young_adults_t1d_2024.csv", ["person_id", "province", "month", "age", "public_coverage", "insulin_fill",
+                                        "dka_ed_visit"], rows)
+    write("young_adults_truth.csv", ["person_id", "month", "private_plan", "p_fill_insured", "p_fill_uninsured",
+                                     "p_dka_insured", "p_dka_uninsured"], truth, folder=TRUTH)
+    print(f"  CGM panel: {len(SC_PROVINCES)} provinces x {SC_QUARTERS} quarters; young adults: {len(rows):,} person-months")
+
+
+INCOME_SHARE = [0.26, 0.22, 0.20, 0.17, 0.15]            # adults with diabetes by income quintile (1 = lowest)
+INCOME_RATE = [1.45, 1.20, 1.00, 0.85, 0.70]             # relative rate of glycemic ED visits
+INCOME_EFFECT = [1.6, 1.3, 1.0, 0.6, 0.35]               # relative size of the CGM effect (private plans already paid)
+RURAL_SHARE = {"BC": .14, "AB": .16, "SK": .33, "MB": .27, "ON": .14, "QC": .19, "NB": .48, "NS": .41, "PE": .52,
+               "NL": .40}
+
+
+def make_days_37_39():
+    """Module 4, Days 37-39 (course scenarios, invented):
+    - kidney_clinic_costs.csv: yearly program cost of each regional kidney care clinic (start-up + operating).
+    - provincial_diabetes_quarterly_by_income.csv: Day 34's provincial counts split by income quintile and
+      rurality; strata add up exactly to the provincial file. Lower-income and rural adults have higher rates;
+      Ontario's CGM coverage helps lower-income adults most (higher incomes often had private coverage) and
+      rural adults less (fewer diabetes educators to start CGM).
+    Truth: expected stratum rates with and without the CGM policy."""
+    rng = random.Random(SEED + 37)
+    # --- clinic costs, calendar years 2023-2027
+    with open(os.path.join(HERE, "drug_utilization_monthly.csv"), encoding="utf-8") as f:
+        people = {}
+        for r in csv.DictReader(f):
+            people[(r["region"], int(r["month"][:4]))] = int(r["people_with_diabetes"])
+    rows = []
+    for region, (opened, _) in CLINIC_ROLLOUT.items():
+        y0, m0 = int(opened[:4]), int(opened[5:7])
+        for y in range(y0, 2028):
+            months = 12 - m0 + 1 if y == y0 else 12
+            operating = 6.0 * people[(region, y)] * months / 12 * rng.uniform(0.9, 1.1)
+            startup = 800_000 if y == y0 else 0
+            rows.append((region, y, months, round(startup + operating)))
+    write("kidney_clinic_costs.csv", ["region", "year", "months_open", "program_cost_cad"], rows)
+    # --- CGM panel by income quintile and rurality
+    with open(os.path.join(TRUTH, "cgm_policy_truth.csv"), encoding="utf-8") as f:
+        tr = {(r["province"], r["quarter"]): (float(r["rate_per_1000"]), float(r["rate_no_cgm_policy"])) for r in csv.DictReader(f)}
+    with open(os.path.join(HERE, "provincial_diabetes_quarterly.csv"), encoding="utf-8") as f:
+        prov_rows = list(csv.DictReader(f))
+    strata = [(q, rur) for q in range(1, 6) for rur in (0, 1)]
+    out, truth = [], []
+    for r in prov_rows:
+        prov, quarter, n, visits = r["province"], r["quarter"], int(r["adults_with_diabetes"]), int(r["glycemic_ed_visits"])
+        rate, cf = tr[(prov, quarter)]
+        ramp = 0.0 if cf == 0 else 1 - rate / cf / 1.0               # = 0.12 x ramp for treated provinces, else 0
+        share = {s: INCOME_SHARE[s[0] - 1] * (RURAL_SHARE[prov] if s[1] else 1 - RURAL_SHARE[prov]) for s in strata}
+        rel = {s: INCOME_RATE[s[0] - 1] * (1.25 if s[1] else 1.0) for s in strata}
+        norm = sum(share[s] * rel[s] for s in strata)
+        cf_s = {s: cf * rel[s] / norm for s in strata}                # stratum rates averaging to the provincial rate
+        h = {s: INCOME_EFFECT[s[0] - 1] * (0.6 if s[1] else 1.0) for s in strata}
+        wsum = sum(share[s] * cf_s[s] * h[s] for s in strata) / cf
+        act = {s: cf_s[s] * (1 - ramp * h[s] / wsum) for s in strata}
+        tot = sum(share[s] * act[s] for s in strata)
+        left, rem = visits, 1.0
+        ns = {}
+        n_left = n
+        for k, s in enumerate(strata):
+            ns[s] = n_left if k == len(strata) - 1 else round(n * share[s])
+            n_left -= ns[s] if k < len(strata) - 1 else 0
+        for k, s in enumerate(strata):                                 # multinomial split of the provincial count
+            p = share[s] * act[s] / tot
+            v = left if k == len(strata) - 1 else _binomial(rng, left, min(1.0, p / rem))
+            left -= v
+            rem -= p
+            out.append((prov, quarter, s[0], s[1], ns[s], v))
+            truth.append((prov, quarter, s[0], s[1], f"{act[s]:.4f}", f"{cf_s[s]:.4f}"))
+    write("provincial_diabetes_quarterly_by_income.csv", ["province", "quarter", "income_quintile", "rural",
+                                                          "adults_with_diabetes", "glycemic_ed_visits"], out)
+    write("cgm_policy_truth_by_income.csv", ["province", "quarter", "income_quintile", "rural", "rate_per_1000",
+                                             "rate_no_cgm_policy"], truth, folder=TRUTH)
+    print(f"  clinic costs: {len(rows)} region-years; CGM by income: {len(out):,} rows")
+
+
+def _binomial(rng, n, p):
+    """Binomial draw; normal approximation for large n."""
+    if n <= 0 or p <= 0:
+        return 0
+    if p >= 1:
+        return n
+    if n * p * (1 - p) > 50:
+        return min(n, max(0, round(rng.gauss(n * p, math.sqrt(n * p * (1 - p))))))
+    return sum(rng.random() < p for _ in range(n))
+
 if __name__ == "__main__":
     make_days_01_03()
     print("Days 1-3 tables written; now Days 4-6 (about 3 minutes)...")
@@ -1751,4 +1905,6 @@ if __name__ == "__main__":
     make_days_21_30()
     make_days_27_29()
     make_days_31_33()
+    make_days_34_36()
+    make_days_37_39()
     print("Corridor Health data written to", HERE)

@@ -30,6 +30,8 @@ python data/make_data.py      # about 2.5 minutes, about 280 MB
 | Days 21-30: Renavex RWE extract | \`rwe_persons.csv\`, \`rwe_labs.csv\` (eGFR, UACR), \`rwe_dispensations.csv\` (Renavex, new SGLT2 inhibitors), \`rwe_events.csv\` (kidney failure, hospitalization, death): 9,805 adults with diabetes and CKD followed 2026-2028 |
 | Day 28: frailty substudy | \`rwe_frailty_substudy.csv\`: a chart review of 1,000 people in the RWE extract that recorded frailty (Clinical Frailty Scale 5 or more), with the errors of a real chart review |
 | Days 31-40: policy panel | \`drug_utilization_monthly.csv\` (11 regions x 84 months, 2021-2027: people with diabetes, new SGLT2 and Renavex users, UACR tests; whole-population aggregate counts) and \`kidney_clinic_rollout.csv\` (the month each region opened a kidney care clinic) |
+| Days 34-35: more policy data | \`provincial_diabetes_quarterly.csv\` (10 provinces x 48 quarters: emergency visits for glycemic emergencies; Ontario covers continuous glucose monitors from 2024 Q1) and \`young_adults_t1d_2024.csv\` (person-months for young adults with type 1 diabetes around Ontario's age-25 coverage rule) |
+| Days 37-38: evaluation and equity | \`kidney_clinic_costs.csv\` (each clinic's yearly program cost) and \`provincial_diabetes_quarterly_by_income.csv\` (the provincial glycemic emergency counts by income quintile and rurality) |
 | \`truth/\` | Hidden health states, diagnosis dates, drug start dates, the trial's true event times and the survey's sampling frame, used to check your answers. **Don't open it.** |
 
 Later lessons add tables with new generator functions. Files from earlier days stay byte-identical.
