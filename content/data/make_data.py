@@ -2194,6 +2194,39 @@ def make_days_64_66():
     print("  Days 64-66: course life table (ages 0-110, by sex) and Markov tunnel inputs")
 
 
+def make_days_67_69():
+    """Module 6, Days 67-69 (course values, invented): calibration targets from a long-term registry cohort.
+    5,000 people with CKD drawn like the trial's patients (age about 66, eGFR 25-60), on standard care,
+    followed for 20 years without loss to follow-up, with the trial generator's true hazards. Published as
+    the cumulative incidence of kidney failure (before death) and cumulative all-cause mortality at 5, 10,
+    15 and 20 years, the way a registry report would give them."""
+    rng = random.Random(SEED + 67)
+    n = 5000
+    kf_t, d_t = [], []
+    for _ in range(n):
+        age = min(85, max(40, round(rng.gauss(66, 9))))
+        egfr = round(rng.uniform(25, 60), 1)
+        lp_kf = KF_BETA["egfr"] * (egfr - 40) + KF_BETA["age"] * (age - 66)
+        lp_d = DEATH_BETA["egfr"] * (egfr - 40) + DEATH_BETA["age"] * (age - 66)
+        t_kf = _weibull_time(1 - rng.random(), KF_LAMBDA, KF_SHAPE, lp_kf)
+        t_d0 = _gompertz_time(1 - rng.random(), DEATH_A, DEATH_B, lp_d)
+        u_after = 1 - rng.random()
+        if t_kf < t_d0:
+            kf_t.append(t_kf)
+            d_t.append(_gompertz_time(u_after, DEATH_A, DEATH_B, lp_d + math.log(DEATH_AFTER_KF), t_kf))
+        else:
+            kf_t.append(None)
+            d_t.append(t_d0)
+    rows = []
+    for y in (5, 10, 15, 20):
+        e_kf = sum(1 for k in kf_t if k is not None and k <= y)
+        e_d = sum(1 for d in d_t if d <= y)
+        rows.append(("kidney_failure", y, e_kf, n, f"{e_kf / n:.4f}"))
+        rows.append(("death", y, e_d, n, f"{e_d / n:.4f}"))
+    write("calibration_targets.csv", ["target", "year", "events", "n", "proportion"], rows)
+    print("  Days 67-69: calibration targets from a 20-year registry cohort (5,000 people)")
+
+
 if __name__ == "__main__":
     make_days_01_03()
     print("Days 1-3 tables written; now Days 4-6 (about 3 minutes)...")
@@ -2215,4 +2248,5 @@ if __name__ == "__main__":
     make_day_59()
     make_days_61_63()
     make_days_64_66()
+    make_days_67_69()
     print("Corridor Health data written to", HERE)
