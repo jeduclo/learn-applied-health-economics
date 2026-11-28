@@ -2009,6 +2009,153 @@ def make_days_51_53():
     print("  Days 51-53 inputs: dialysis micro-costing, caregiver time")
 
 
+SPONSOR_REPORT = """# Renavex: value for Canadian patients
+
+*Summary of the economic evaluation submitted by the manufacturer (invented for the course; every name,
+number and claim is fictional).*
+
+## Summary
+
+Renavex reduces the risk of kidney failure in adults with type 2 diabetes and chronic kidney disease.
+Over 10 years, Renavex added to standard care gains 0.31 QALYs at an extra cost of $3,420, an incremental
+cost-utility ratio of $11,032 per QALY. Renavex is a cost-effective use of resources in Canada.
+
+## Background
+
+About one in five Canadians with type 2 diabetes has chronic kidney disease, and a growing number reach
+dialysis. The question for public payers is whether adding Renavex to standard care is good value.
+
+## Methods
+
+**Population.** Adults in the Renavex trial: mean age 66, mean eGFR 42 mL/min/1.73 m2, 51% men.
+
+**Setting.** Canada.
+
+**Comparator.** Placebo added to standard care, as in the trial.
+
+**Perspective.** Societal.
+
+**Time horizon.** Ten years: the trial's follow-up of up to three years, extended to ten years, the period
+over which the effect on kidney failure can be estimated with confidence.
+
+**Discounting.** Costs and outcomes are discounted at 1.5% a year.
+
+**Outcomes.** Quality-adjusted life-years (QALYs) are the measure of benefit. Health-related quality of
+life was measured with the EQ-5D-5L at baseline, 12 and 24 months in the trial.
+
+**Costs.** Drug costs, dialysis, hospital stays and physician visits were included.
+
+**Model.** A Markov model with three health states (chronic kidney disease, kidney failure, death) and
+monthly cycles.
+
+**Uncertainty.** One-way sensitivity analyses varied each input by plus or minus 20%.
+
+## Inputs
+
+| Input | Value |
+|---|---|
+| Hazard ratio, kidney failure | 0.72 |
+| Annual cost of Renavex | $2,400 |
+| Annual cost of dialysis | $95,000 |
+| Utility, chronic kidney disease | 0.81 |
+| Utility, kidney failure | 0.59 |
+
+## Results
+
+| | Standard care | Renavex + standard care | Increment |
+|---|---|---|---|
+| Costs | $61,310 | $64,730 | $3,420 |
+| QALYs | 6.12 | 6.43 | 0.31 |
+| Cost per QALY | | | $11,032 |
+
+The result was most sensitive to the cost of dialysis and the hazard ratio for kidney failure; in every
+one-way analysis Renavex stayed below $50,000 per QALY.
+
+## Conclusion
+
+Renavex is cost-effective and should be listed by all public drug plans.
+
+*This analysis was funded by the manufacturer of Renavex.*
+"""
+
+SPONSOR_KEY = [
+    (1, "Title", "not reported", "does not identify an economic evaluation or name the comparators"),
+    (2, "Abstract", "reported", "structured summary of context, methods and results"),
+    (3, "Background and objectives", "reported", "context and the payer's question"),
+    (4, "Health economic analysis plan", "not reported", "no mention of a plan"),
+    (5, "Study population", "reported", "age, eGFR and sex of the trial population"),
+    (6, "Setting and location", "partial", "'Canada' only: no province, plan or care setting"),
+    (7, "Comparators", "partial", "placebo named; no reason why current care alternatives (e.g. SGLT2 inhibitors) were left out"),
+    (8, "Perspective", "partial", "societal stated; no reason, and no list of what it includes"),
+    (9, "Time horizon", "reported", "ten years and a reason given"),
+    (10, "Discount rate", "partial", "1.5% given without a reason"),
+    (11, "Selection of outcomes", "reported", "QALYs"),
+    (12, "Measurement of outcomes", "reported", "EQ-5D-5L at baseline, 12 and 24 months"),
+    (13, "Valuation of outcomes", "not reported", "no value set or preference population"),
+    (14, "Measurement and valuation of resources and costs", "partial", "items listed; no quantities, unit costs or sources"),
+    (15, "Currency, price date, and conversion", "not reported", "no currency year or price date"),
+    (16, "Rationale and description of model", "partial", "states and cycle given; no rationale; availability not stated"),
+    (17, "Analytics and assumptions", "not reported", "no extrapolation method, no validation"),
+    (18, "Characterising heterogeneity", "not reported", "no subgroups"),
+    (19, "Characterising distributional effects", "not reported", "nothing on who gains"),
+    (20, "Characterising uncertainty", "partial", "one-way analyses only; no probabilistic analysis"),
+    (21, "Approach to engagement with patients and others affected by the study", "not reported", "nothing"),
+    (22, "Study parameters", "partial", "point values without ranges, distributions or sources"),
+    (23, "Summary of main results", "reported", "mean costs and QALYs by arm and the ICER"),
+    (24, "Effect of uncertainty", "partial", "one-way results described in words; no effect of discount rate or horizon"),
+    (25, "Effect of engagement with patients and others affected by the study", "not reported", "nothing"),
+    (26, "Study findings, limitations, generalisability, and current knowledge", "partial", "findings only; no limitations"),
+    (27, "Source of funding", "reported", "funded by the manufacturer"),
+    (28, "Conflicts of interest", "not reported", "no statement"),
+]
+
+
+def make_day_59():
+    """Module 5, Day 59 (invented): a short sponsor CEA summary to appraise against CHEERS 2022
+    (data/sponsor_cea_summary.md) and the answer key (truth/sponsor_cea_key.csv). No RNG."""
+    with open(os.path.join(HERE, "sponsor_cea_summary.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(SPONSOR_REPORT)
+    write("sponsor_cea_key.csv", ["item", "topic", "status", "note"], SPONSOR_KEY, folder=TRUTH)
+    print("  Day 59: sponsor CEA summary + CHEERS answer key")
+
+
+def make_days_61_63():
+    """Module 6, Days 61-63 (course values, invented):
+    - tree_inputs.csv: the one-year decision tree of Day 62 (hyperkalemia on Renavex, its management
+      and costs, utility losses).
+    - screening_inputs.csv: the screening decision of Day 63 (test, follow-up and treatment values).
+    - uacr_validation_substudy.csv: 600 people from the CKD registry with two random urine
+      albumin-to-creatinine ratios (UACR, in the lab file's course units) and a reference
+      measurement (24-hour urine albumin) that classifies severely increased albuminuria (A3) without
+      error. UACR is drawn as in the lab file: lognormal(log 60 if A3 else log 12, 0.6)."""
+    rng = random.Random(SEED + 61)
+    write("tree_inputs.csv", ["parameter", "value", "source"],
+          [("hyperkalemia_standard", "0.020", "course value: share with hyperkalemia (K > 6.0) in a year on standard care"),
+           ("hyperkalemia_renavex", "0.045", "course value: on Renavex"),
+           ("hyperkalemia_hospital_share", "0.25", "course value: share of hyperkalemia episodes needing a hospital stay"),
+           ("cost_hyperkalemia_outpatient", 450, "course value: ED visit, repeat labs, potassium binder"),
+           ("cost_hyperkalemia_hospital", 6200, "course value: one stay (RIW about 0.9 x cost of a standard stay)"),
+           ("qaly_loss_hyperkalemia_outpatient", "0.005", "course value"),
+           ("qaly_loss_hyperkalemia_hospital", "0.02", "course value"),
+           ("stop_renavex_after_hyperkalemia", "0.50", "course value: share who stop Renavex for the rest of the year")])
+    write("screening_inputs.csv", ["parameter", "value", "source"],
+          [("cost_uacr_test", 12, "course value: one urine albumin-to-creatinine ratio"),
+           ("cost_positive_follow_up", 140, "course value: physician visit and repeat tests after a positive screen"),
+           ("qaly_gain_true_positive", "0.10", "course value: lifetime QALYs gained by treating A3 albuminuria earlier"),
+           ("cost_true_positive", 2600, "course value: lifetime cost of earlier treatment, net of savings"),
+           ("qaly_loss_false_positive", "0.002", "course value: worry and an unneeded prescription before correction"),
+           ("cost_false_positive", 380, "course value: unneeded drug for a few months and extra visits"),
+           ("screened_population", 100000, "course value: a cohort of 100,000 people with diabetes and CKD")])
+    ids = sorted(r["person_id"] for r in read_csv_rows(os.path.join(TRUTH, "rwe_truth.csv")))
+    a3 = {r["person_id"]: int(r["uacr_a3"]) for r in read_csv_rows(os.path.join(TRUTH, "rwe_truth.csv"))}
+    rows = []
+    for k, pid in enumerate(sorted(rng.sample(ids, 600)), start=1):
+        mu = math.log(60 if a3[pid] else 12)
+        rows.append((f"S{k:04d}", f"{math.exp(rng.gauss(mu, 0.6)):.1f}", f"{math.exp(rng.gauss(mu, 0.6)):.1f}", a3[pid]))
+    write("uacr_validation_substudy.csv", ["study_id", "uacr_1", "uacr_2", "reference_a3"], rows)
+    print(f"  Days 61-63: tree and screening inputs; UACR substudy ({sum(r[3] for r in rows)} of 600 with A3)")
+
+
 def _binomial(rng, n, p):
     """Binomial draw; normal approximation for large n."""
     if n <= 0 or p <= 0:
@@ -2018,6 +2165,34 @@ def _binomial(rng, n, p):
     if n * p * (1 - p) > 50:
         return min(n, max(0, round(rng.gauss(n * p, math.sqrt(n * p * (1 - p))))))
     return sum(rng.random() < p for _ in range(n))
+
+def make_days_64_66():
+    """Module 6, Days 64-66 (course values, invented; no random numbers):
+    - life_table_course.csv: a complete life table by sex, laid out like Statistics Canada's three-year
+      complete life tables (table 13-10-0114): lx, dx, qx, px, Lx, Tx, ex for ages 0-110. Built from a
+      Gompertz-Makeham hazard mu(x) = 0.0002 + B exp(0.1 x) (B: men 1.75e-5, women 1.12e-5) and a
+      course infant death probability. Levels are close to Canada's but are not Statistics Canada values.
+    - markov_inputs.csv: the Day 66 tunnel-state scenario (first year on dialysis)."""
+    rows = []
+    for sex, B, q0 in [("M", 1.75e-5, 0.0047), ("F", 1.12e-5, 0.0041)]:
+        A, c = 0.0002, 0.1
+        q = [q0] + [1 - math.exp(-(A + B / c * (math.exp(c * (x + 1)) - math.exp(c * x)))) for x in range(1, 110)] + [1.0]
+        l = [100000.0]
+        for x in range(110):
+            l.append(l[-1] * (1 - q[x]))
+        L = [l[1] + 0.1 * (l[0] - l[1])] + [(l[x] + l[x + 1]) / 2 for x in range(1, 110)] + [l[110] / (A + B * math.exp(c * 110))]
+        T = [sum(L[x:]) for x in range(111)]
+        for x in range(111):
+            d = l[x] * q[x]
+            rows.append((x, sex, round(l[x]), round(d), f"{q[x]:.5f}", f"{1 - q[x]:.5f}", round(L[x]), round(T[x]), f"{T[x] / l[x]:.2f}"))
+    write("life_table_course.csv", ["age", "sex", "lx", "dx", "qx", "px", "Lx", "Tx", "ex"], rows)
+    write("markov_inputs.csv", ["parameter", "value", "source"],
+          [("tunnel_months", "12", "course value: length of the first period on dialysis"),
+           ("dialysis_first_year_extra_cost", "9000", "course value: vascular access creation, training and start-up hospital care, per year (2025 $)"),
+           ("dialysis_first_year_death_multiplier", "1.5", "course scenario: death rate in the first year after kidney failure relative to later; not in the trial generator"),
+           ("dialysis_first_year_utility_loss", "0.03", "course value: extra utility loss in the first year on dialysis")])
+    print("  Days 64-66: course life table (ages 0-110, by sex) and Markov tunnel inputs")
+
 
 if __name__ == "__main__":
     make_days_01_03()
@@ -2037,4 +2212,7 @@ if __name__ == "__main__":
     make_days_44_46()
     make_days_47_49()
     make_days_51_53()
+    make_day_59()
+    make_days_61_63()
+    make_days_64_66()
     print("Corridor Health data written to", HERE)
