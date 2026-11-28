@@ -2227,6 +2227,20 @@ def make_days_67_69():
     print("  Days 67-69: calibration targets from a 20-year registry cohort (5,000 people)")
 
 
+def make_days_74_76():
+    """Module 6, Day 76 (course values, invented; no random numbers): a regional hemodialysis unit for the
+    discrete-event simulation of chair capacity."""
+    write("dialysis_unit_inputs.csv", ["parameter", "value", "description"],
+          [("region_population", "300", "people with CKD and type 2 diabetes in the unit's catchment, like the trial's patients (kept constant: new patients replace those who leave)"),
+           ("chairs", "20", "hemodialysis chairs in the unit"),
+           ("patients_per_chair", "4", "patients each chair serves (two shifts x two three-day schedules a week)"),
+           ("prevalent_patients", "74", "patients on dialysis in the unit when the simulation starts"),
+           ("horizon_years", "5", "planning horizon"),
+           ("hospital_extra_cost_per_week", "1200", "extra cost of a week of hospital dialysis for a patient waiting for a place (2025 $)"),
+           ("wait_target_days", "30", "a patient should get a place within this many days")])
+    print("  Days 74-76: dialysis unit inputs for the discrete-event simulation")
+
+
 if __name__ == "__main__":
     make_days_01_03()
     print("Days 1-3 tables written; now Days 4-6 (about 3 minutes)...")
@@ -2249,4 +2263,5 @@ if __name__ == "__main__":
     make_days_61_63()
     make_days_64_66()
     make_days_67_69()
+    make_days_74_76()
     print("Corridor Health data written to", HERE)
