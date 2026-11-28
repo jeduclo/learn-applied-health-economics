@@ -1883,6 +1883,132 @@ def make_days_37_39():
     print(f"  clinic costs: {len(rows)} region-years; CGM by income: {len(out):,} rows")
 
 
+
+# ---------------------------------------------------------------------------
+# Module 5, Days 41-43: a region's program budget, a reference life table, disability weights
+# ---------------------------------------------------------------------------
+
+PROGRAMS = [
+    ("Falls prevention for adults 75+", "prevention"), ("Smoking cessation counselling", "prevention"),
+    ("Hepatitis C outreach testing", "screening"), ("Colorectal cancer screening (FIT) catch-up", "screening"),
+    ("Home care nursing after hip fracture", "community"), ("Community paramedicine for COPD", "community"),
+    ("Diabetes foot clinic", "chronic disease"), ("Cardiac rehabilitation", "chronic disease"),
+    ("Hypertension pharmacist program", "chronic disease"), ("Early psychosis intervention", "mental health"),
+    ("Youth eating disorder day program", "mental health"), ("Opioid agonist therapy expansion", "mental health"),
+    ("Hospital-at-home for heart failure", "hospital"), ("Rapid-access hip and knee clinic", "hospital"),
+    ("Stroke unit weekend staffing", "hospital"), ("Second MRI evening shift", "diagnostics"),
+    ("Lung cancer screening pilot", "screening"), ("Palliative care at home", "community"),
+    ("Pulmonary rehabilitation", "chronic disease"), ("Geriatric emergency nurse", "hospital"),
+    ("Remote monitoring for heart failure", "chronic disease"), ("School-based mental health nurses", "mental health"),
+    ("Prenatal outreach in remote communities", "prevention"), ("Robotic surgery platform", "hospital"),
+]
+
+
+def make_days_41_43():
+    """Module 5, Days 41-43 (course values, invented):
+    - program_menu.csv: 24 health programs a regional health authority could fund, with annual cost and
+      QALYs gained per year; 'funded' marks today's programs. Funding history, not cost-effectiveness,
+      decided many of them, so the funded set is not the best use of the budget.
+    - reference_life_table.csv: a standard life table for years of life lost (course values, shaped like
+      the GBD/WHO reference table: life expectancy at birth about 88 years, the same for women and men).
+    - disability_weights.csv: course disability weights for the kidney states used in Day 42.
+    No truth file: these are inputs, not data with hidden values."""
+    rng = random.Random(SEED + 41)
+    rows = []
+    for name, kind in PROGRAMS:
+        cpq = min(250_000, max(3_000, math.exp(rng.gauss(math.log(38_000), 0.85))))
+        cost = round(math.exp(rng.gauss(math.log(1.8e6), 0.7)), -4)
+        funded = rng.random() < logistic(1.6 - 1.4 * math.log(cpq / 38_000))
+        rows.append((name, kind, f"{cost:.0f}", f"{cost / cpq:.1f}", int(funded)))
+    write("program_menu.csv", ["program", "kind", "annual_cost_cad", "qalys_per_year", "funded"], rows)
+    # Gompertz-Makeham reference mortality: mu(a) = 0.00015 + 0.00001 exp(0.097 a)
+    life = []
+    surv, lx = 1.0, []
+    for a in range(0, 111):
+        mu = 0.00015 + 0.00001 * math.exp(0.097 * (a + 0.5))
+        lx.append(surv)
+        surv *= math.exp(-mu)
+    for a in range(0, 111):
+        tail = sum((lx[b] + (lx[b + 1] if b + 1 <= 110 else 0)) / 2 for b in range(a, 111))
+        life.append((a, f"{tail / lx[a]:.2f}"))
+    write("reference_life_table.csv", ["age", "life_expectancy"], life)
+    write("disability_weights.csv", ["state", "disability_weight", "note"],
+          [("ckd_stage_3_4", "0.104", "course value"), ("kidney_failure_dialysis", "0.571", "course value")])
+    print(f"  program menu: {len(rows)} programs ({sum(r[4] for r in rows)} funded); reference life table "
+          f"e0 = {life[0][1]}")
+
+
+def make_days_44_46():
+    """Module 5, Days 44-46: other treatments a payer could choose instead of (or with) Renavex.
+    Course values, invented: an SGLT2 inhibitor's effect on kidney failure and death (as from a network
+    meta-analysis) and annual costs for a generic and a brand version. Renavex's own effect and cost come
+    from its trial. Effects combine by multiplying hazard ratios (no interaction: an assumption).
+    No truth file."""
+    rows = [("standard care", 0, "1.00", "1.00", 0, "comparator"),
+            ("SGLT2 inhibitor (generic)", 0, "0.85", "0.92", 450, "course values"),
+            ("SGLT2 inhibitor (brand)", 0, "0.85", "0.92", 1100, "course values"),
+            ("Renavex", 1, "1.00", "1.00", 0, "effect and cost from the trial"),
+            ("Renavex + SGLT2 inhibitor (generic)", 1, "0.85", "0.92", 450, "trial + course values")]
+    write("comparator_inputs.csv", ["option", "renavex", "kf_hr", "death_hr", "annual_cost", "source"], rows)
+    print(f"  comparator inputs: {len(rows)} options")
+
+
+def make_days_47_49():
+    """Module 5, Days 47-49 (course values, invented):
+    - sponsor_submission.csv: the choices in the Renavex sponsor's economic evaluation (Day 47 audit).
+    - perspective_costs.csv: costs outside the health care payer's budget, per year with CKD or on
+      dialysis, tagged by the perspective that counts them (Quebec health and social services, societal).
+    - productivity_inputs.csv: earnings, employment and the friction period (Day 49).
+    - psa_inputs.csv: 95% intervals for the SGLT2 inhibitor's hazard ratios (Day 48).
+    - quebec_inputs.csv: Quebec cost multipliers relative to the trial's costs (Day 49).
+    No truth file."""
+    write("sponsor_submission.csv", ["item", "sponsor_choice"],
+          [("comparators", "standard care"), ("time_horizon_years", "10"), ("discount_rate", "0.015"),
+           ("perspective", "societal"), ("analysis", "deterministic"), ("population", "all trial patients")])
+    write("perspective_costs.csv", ["item", "per_year_of", "perspective", "annual_cost"],
+          [("home support and transport to dialysis", "dialysis", "health and social services", 4800),
+           ("home and community care", "ckd", "health and social services", 250),
+           ("patient travel, parking and time", "dialysis", "societal", 3500),
+           ("caregiver time (6 hours a week at $25)", "dialysis", "societal", 7800),
+           ("lost earnings (sponsor's value)", "dialysis", "societal", 15000)])
+    write("productivity_inputs.csv", ["item", "value"],
+          [("annual_earnings", 62000), ("employment_rate_before_65", "0.45"), ("retirement_age", 65),
+           ("friction_period_years", "0.25")])
+    write("psa_inputs.csv", ["option", "kf_hr", "kf_hr_low", "kf_hr_high", "death_hr", "death_hr_low", "death_hr_high"],
+          [("SGLT2 inhibitor", "0.85", "0.75", "0.96", "0.92", "0.82", "1.03")])
+    write("quebec_inputs.csv", ["item", "value", "source"],
+          [("base_care_multiplier", "0.881", "Day 20: adjusted Quebec/Ontario cost ratio"),
+           ("dialysis_multiplier", "0.93", "course value"),
+           ("fills_per_year", 4, "90-day prescriptions"),
+           ("renavex_ingredient_cost", 2400, "course price")])
+    print("  Days 47-49 inputs: sponsor submission, perspective costs, productivity, PSA, Quebec")
+
+
+def make_days_51_53():
+    """Module 5, Days 51-53 (course values, invented):
+    - dialysis_microcosting.csv: a bottom-up (micro) costing of one year of in-centre hemodialysis,
+      three sessions a week, with Ontario and Quebec unit costs. in_claims = 1 marks the one item that
+      also appears in the physician claims (the nephrologist's supervision fee, Day 2's fee codes).
+    - caregiver_inputs.csv: hours of unpaid care for a person on dialysis and the values used to cost
+      them (Day 52).
+    No truth file."""
+    write("dialysis_microcosting.csv", ["item", "unit", "units_per_year", "unit_cost_on", "unit_cost_qc", "in_claims", "source"],
+          [("nursing and technician time (1 nurse : 3 patients)", "session", 156, 105, 98, 0, "course value"),
+           ("dialyzer, lines, needles and concentrate", "session", 156, 62, 62, 0, "course value"),
+           ("water treatment, machine and space (8-year life)", "session", 156, 70, 64, 0, "course value"),
+           ("nephrologist supervision (CH103 / Q0103)", "session", 156, 95, 90, 1, "course fee schedule (Day 2)"),
+           ("ESA, iron and vitamin D given in the unit", "year", 1, 4200, 3900, 0, "course value"),
+           ("monthly bloodwork", "month", 12, 35, 32, 0, "course value"),
+           ("vascular access care", "year", 1, 1500, 1400, 0, "course value")])
+    write("caregiver_inputs.csv", ["item", "value", "source"],
+          [("hours_per_week", 6, "course value (as in perspective_costs.csv)"),
+           ("replacement_wage", 25, "course value: home support worker, per hour"),
+           ("caregiver_hourly_earnings", 32, "course value: average earnings per hour"),
+           ("share_of_hours_from_paid_work", "0.30", "course value"),
+           ("leisure_value_share", "0.35", "course value: a leisure hour valued at 35% of earnings")])
+    print("  Days 51-53 inputs: dialysis micro-costing, caregiver time")
+
+
 def _binomial(rng, n, p):
     """Binomial draw; normal approximation for large n."""
     if n <= 0 or p <= 0:
@@ -1907,4 +2033,8 @@ if __name__ == "__main__":
     make_days_31_33()
     make_days_34_36()
     make_days_37_39()
+    make_days_41_43()
+    make_days_44_46()
+    make_days_47_49()
+    make_days_51_53()
     print("Corridor Health data written to", HERE)
