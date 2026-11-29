@@ -2240,6 +2240,440 @@ def make_days_74_76():
            ("wait_target_days", "30", "a patient should get a place within this many days")])
     print("  Days 74-76: dialysis unit inputs for the discrete-event simulation")
 
+# ---------------------------------------------------------------------------
+# Module 7, Days 81-84: an invented evidence base for the systematic review, risk of bias, meta-analysis and
+# network meta-analysis. Every trial, author, journal, registry number and DOI is invented (DOIs use the
+# 10.5555 test prefix). Effects are log hazard ratios for kidney failure.
+D_TRUE = {"SGLT2 inhibitor": math.log(0.85), "Kelorin": math.log(0.80), "Renavex": KF_BETA["renavex"]}
+TAU_TRUE = 0.10
+# Which random draw of the evidence base the course uses: chosen among the first 100 so that no published
+# trial lies more than about 2 standard errors from its true effect and a single reviewer would miss a study.
+TRIAL_DRAW, REVIEW_DRAW = 73, 86
+EVIDENCE_TRIALS = [
+    # id, acronym, first author, year, arms, n per arm, mean eGFR, mean age, follow-up (years), blinding,
+    # region, bias (log HR added by a design flaw), published
+    ("CTR-2016-0141", "SAGE-CKD", "Halvorsen", 2019, ("placebo", "SGLT2 inhibitor"), 2000, 45, 64, 2.6, "double-blind", "multinational", 0.0, True),
+    ("CTR-2017-0388", "CORAL-2", "Okafor", 2020, ("placebo", "SGLT2 inhibitor"), 1300, 38, 66, 2.4, "double-blind", "multinational", 0.0, True),
+    ("CTR-2018-0102", "NEPHRA", "Lindqvist", 2021, ("placebo", "SGLT2 inhibitor"), 900, 52, 63, 2.2, "double-blind", "Europe", 0.0, True),
+    ("CTR-2015-0420", "TIDE-K", "Moreau", 2018, ("placebo", "SGLT2 inhibitor"), 600, 41, 65, 2.0, "double-blind", "Europe", 0.0, True),
+    ("CTR-2019-0233", "BRIDGE-DKD", "Tanaka", 2022, ("placebo", "SGLT2 inhibitor"), 450, 33, 67, 2.5, "double-blind", "Asia-Pacific", 0.0, True),
+    ("CTR-2017-0519", "ORCA", "Petrov", 2020, ("placebo", "SGLT2 inhibitor"), 200, 47, 62, 1.8, "double-blind", "Europe", 0.0, True),
+    ("CTR-2018-0610", "LUMEN", "Silva", 2021, ("placebo", "SGLT2 inhibitor"), 300, 44, 63, 2.0, "double-blind", "Latin America", 0.0, True),
+    ("CTR-2014-0077", "PILOT-S", "Ndiaye", 2017, ("standard care", "SGLT2 inhibitor"), 150, 40, 64, 1.5, "open-label", "Africa", -0.25, True),
+    ("CTR-2016-0455", "SPRING-K", "Kowalczyk", 2019, ("standard care", "SGLT2 inhibitor"), 125, 36, 66, 1.5, "open-label", "Europe", -0.20, True),
+    ("CTR-2016-0298", "MAPLE-S", "Fraser", 2018, ("placebo", "SGLT2 inhibitor"), 100, 42, 65, 1.5, "double-blind", "North America", 0.0, False),
+    ("CTR-2018-0377", "QUILL", "Haddad", 2020, ("placebo", "SGLT2 inhibitor"), 75, 39, 66, 1.5, "double-blind", "Middle East", 0.0, False),
+    ("CTR-2017-0702", "KELO-1", "Brennan", 2020, ("placebo", "Kelorin"), 1600, 44, 65, 2.6, "double-blind", "multinational", 0.0, True),
+    ("CTR-2018-0815", "KELO-2", "Achebe", 2021, ("placebo", "Kelorin"), 750, 50, 64, 2.2, "double-blind", "multinational", 0.0, True),
+    ("CTR-2019-0904", "KELO-3", "Varga", 2022, ("placebo", "Kelorin"), 350, 37, 66, 2.0, "double-blind", "Europe", 0.0, True),
+    ("CTR-2020-0130", "KS-HEAD", "Dubois", 2023, ("SGLT2 inhibitor", "Kelorin"), 400, 41, 65, 2.0, "open-label", "Europe", 0.0, True),
+    ("CTR-2019-0561", "TRIAD", "Rasmussen", 2022, ("placebo", "SGLT2 inhibitor", "Kelorin"), 300, 43, 64, 2.2, "double-blind", "multinational", 0.0, True),
+    ("CTR-2021-0011", "REN-301", "Gauthier", 2024, ("placebo", "Renavex"), 0, 42, 66, 0, "double-blind", "multinational", 0.0, True),
+    ("CTR-2021-0248", "REN-302", "Nakamura", 2025, ("placebo", "Renavex"), 550, 46, 63, 2.0, "double-blind", "Asia-Pacific", 0.0, True),
+    ("CTR-2022-0093", "REN-303", "Tremblay", 2025, ("SGLT2 inhibitor", "Renavex + SGLT2 inhibitor"), 700, 40, 65, 2.3, "double-blind", "North America", 0.0, True),
+]
+
+
+def _log_effect(trt):
+    """True log HR of a treatment against placebo (standard care counts as placebo)."""
+    if trt in ("placebo", "standard care"):
+        return 0.0
+    return sum(D_TRUE[p.strip()] for p in trt.split("+"))
+
+
+def _simulate_arm(rng, n, rate, years):
+    """Patient-level exponential times to kidney failure; death (3% a year) and administrative censoring
+    (follow-up uniform between 0.5 and 1.5 x the median) end follow-up."""
+    events, py = 0, 0.0
+    for _ in range(n):
+        t_kf = rng.expovariate(rate)
+        t_end = min(rng.expovariate(0.03), rng.uniform(0.5 * years, 1.5 * years))
+        if t_kf <= t_end:
+            events += 1
+            py += t_kf
+        else:
+            py += t_end
+    return events, py
+
+
+def make_days_81_84():
+    """Module 7, Days 81-84 (all invented):
+    - evidence_trials.csv, evidence_arms.csv, evidence_hr.csv: 17 published randomized trials in adults
+      with type 2 diabetes and CKD (SGLT2 inhibitor, Kelorin - an invented mineralocorticoid receptor
+      antagonist - Renavex, Renavex added to an SGLT2 inhibitor), with arm-level events and person-years
+      for kidney failure and the hazard ratios as reported (2 decimals). REN-301 is the course's Renavex
+      trial (counts from renavex_trial.csv). Trial log HRs are true effects + N(0, 0.10^2) + a bias for two
+      open-label trials with flawed randomization or deviations. Two small trials were never published.
+    - search_records.csv: what the searches returned (MEDLINE, Embase, CENTRAL, a trial registry, and
+      records found by checking reference lists), with duplicates across databases.
+    - screening_ta.csv, screening_ft.csv: two reviewers' title/abstract decisions (with a third reviewer
+      for conflicts) and the full-text assessment.
+    - rob2_assessments.csv (two reviewers + consensus, 5 domains) and robins_i_assessments.csv (three
+      cohort studies, ROBINS-I V2's six domains).
+    Truth: evidence_truth.csv (each trial's true log HR, bias, unpublished results), evidence_params.csv,
+    review_truth.csv (duplicate groups, the report and study behind every record, eligibility)."""
+    rng = random.Random(SEED + 8100 + TRIAL_DRAW)
+    trials_rows, arm_rows, hr_rows, truth_rows = [], [], [], []
+    tr = read_csv_rows(os.path.join(HERE, "renavex_trial.csv"))
+    for sid, acr, author, year, arms, n, egfr, age, fu, blind, region, bias, pub in EVIDENCE_TRIALS:
+        base = 0.052 * math.exp(KF_BETA["egfr"] * (egfr - 42))
+        if acr == "REN-301":
+            res = []
+            for a in ("placebo", "renavex"):
+                r = [x for x in tr if x["arm"] == a]
+                ev = sum(1 for x in r if x["kidney_failure_date"])
+                py = 0.0
+                for x in r:
+                    s = dt.date.fromisoformat(x["randomized"])
+                    e = min(dt.date.fromisoformat(v) for v in (x["kidney_failure_date"], x["death_date"], x["last_contact"]) if v)
+                    py += (e - s).days / 365.25
+                res.append((len(r), ev, py))
+            u = {arms[1]: 0.0}
+            theta = {arms[1]: KF_BETA["renavex"]}
+            egfr = round(sum(float(x["egfr"]) for x in tr) / len(tr), 1)
+            age = round(sum(int(x["age"]) for x in tr) / len(tr), 1)
+            fu = 1.9
+        else:
+            # random effects: one per non-reference arm, correlation 0.5 within a three-arm trial
+            z = [rng.gauss(0, 1) for _ in arms[1:]]
+            us = [TAU_TRUE * z[0]] + [TAU_TRUE * (0.5 * z[0] + math.sqrt(0.75) * zz) for zz in z[1:]]
+            if not pub:
+                us = [0.15]                       # the unpublished trials happened to look unfavourable
+            u = dict(zip(arms[1:], us))
+            theta = {a: _log_effect(a) - _log_effect(arms[0]) + u[a] + bias for a in arms[1:]}
+            rate0 = base * math.exp(_log_effect(arms[0]))
+            res = [(n,) + _simulate_arm(rng, n, rate0, fu)]
+            for a in arms[1:]:
+                res.append((n,) + _simulate_arm(rng, n, rate0 * math.exp(theta[a]), fu))
+        for a, (na, ev, py) in zip(arms, res):
+            truth_rows.append((sid, acr, a, f"{theta.get(a, 0.0):.4f}", f"{u.get(a, 0.0):.4f}", bias, int(pub), na, ev, f"{py:.1f}"))
+        if not pub:
+            continue
+        trials_rows.append((sid, acr, author, year, " vs ".join(arms), len(arms), sum(r[0] for r in res), egfr, age, fu, blind, region))
+        for a, (na, ev, py) in zip(arms, res):
+            arm_rows.append((sid, acr, a, na, ev, f"{py:.1f}"))
+        n0, e0, p0 = res[0]
+        for a, (na, ev, py) in zip(arms[1:], res[1:]):
+            lhr = math.log((ev / py) / (e0 / p0))
+            se = math.sqrt(1 / ev + 1 / e0)
+            hr_rows.append((sid, acr, a, arms[0], f"{math.exp(lhr):.2f}", f"{math.exp(lhr - 1.96 * se):.2f}", f"{math.exp(lhr + 1.96 * se):.2f}"))
+    write("evidence_trials.csv", ["study_id", "acronym", "first_author", "year", "arms", "n_arms", "n_randomized", "mean_egfr", "mean_age", "median_followup_years", "blinding", "region"], trials_rows)
+    write("evidence_arms.csv", ["study_id", "acronym", "treatment", "n", "events", "person_years"], arm_rows)
+    write("evidence_hr.csv", ["study_id", "acronym", "treatment", "comparator", "hr", "lower_95", "upper_95"], hr_rows)
+    write("evidence_truth.csv", ["study_id", "acronym", "treatment", "true_log_hr_vs_first_arm", "random_effect", "bias", "published", "n", "events", "person_years"], truth_rows, TRUTH)
+    write("evidence_params.csv", ["parameter", "value"],
+          [("log_hr_sglt2_vs_placebo", f"{D_TRUE['SGLT2 inhibitor']:.6f}"), ("log_hr_kelorin_vs_placebo", f"{D_TRUE['Kelorin']:.6f}"),
+           ("log_hr_renavex_vs_placebo", f"{D_TRUE['Renavex']:.6f}"), ("tau", TAU_TRUE),
+           ("bias_PILOT-S", -0.25), ("bias_SPRING-K", -0.20)], TRUTH)
+    _make_review(random.Random(SEED + 8200 + REVIEW_DRAW))
+    _make_rob(random.Random(SEED + 83))
+    print(f"  Days 81-84: {len(trials_rows)} published trials ({len(arm_rows)} arms), search records, screening and risk-of-bias files")
+
+
+SURNAMES = ["Abara", "Bergstrom", "Chen", "Delacroix", "Esposito", "Fischer", "Gomez", "Hakimi", "Ivanova", "Jensen",
+            "Kaur", "Larsen", "Mbeki", "Nguyen", "Oliveira", "Park", "Quigley", "Rossi", "Singh", "Thompson", "Ueda",
+            "Valdez", "Wang", "Xu", "Yilmaz", "Zielinski", "Aydin", "Bianchi", "Costa", "Dimitrov", "Eriksen", "Fontaine",
+            "Garcia", "Hoffmann", "Ito", "Jovanovic", "Kim", "Lambert", "Morales", "Novak", "Ortiz", "Patel", "Roy",
+            "Santos", "Tan", "Usman", "Vogel", "Weber", "Yamada", "Zhou"]
+JOURNALS = ["Journal of Renal Therapeutics", "Diabetes and Kidney Research", "Clinical Nephrology Reports",
+            "International Journal of Cardiometabolic Medicine", "Kidney Outcomes", "Endocrine Practice Letters",
+            "Annals of Diabetes Care", "Nephron Clinical Trials"]
+CONFERENCE = "Proceedings of the Kidney Week Congress (abstract)"
+OTHER = [  # category, share, title templates, design, reason excluded at full text (if a near miss)
+    ("hf", 0.14, ["{d} and cardiovascular outcomes in heart failure with reduced ejection fraction",
+                  "Effect of {d} on hospitalization for heart failure: a randomized trial"], "RCT", "wrong population (no CKD)"),
+    ("t1d", 0.06, ["{d} as adjunct to insulin in type 1 diabetes: a randomized trial"], "RCT", "wrong population (type 1 diabetes)"),
+    ("glyc", 0.14, ["Glycemic efficacy of {o} versus placebo in type 2 diabetes",
+                    "{o} added to metformin: a 52-week randomized trial of HbA1c"], "RCT", "wrong intervention"),
+    ("obs", 0.10, ["Use of {d} and kidney outcomes in routine care: a cohort study",
+                   "{d} versus {o} and risk of acute kidney injury: a population-based study"], "cohort", "not randomized"),
+    ("review", 0.16, ["{d} in diabetic kidney disease: a narrative review", "Kidney protection in type 2 diabetes: where are we now?",
+                      "Mineralocorticoid receptor antagonists in nephrology: a review"], "review", "not a primary study"),
+    ("sr", 0.05, ["{d} and kidney outcomes: a systematic review and meta-analysis of randomized trials"], "systematic review", "not a primary study"),
+    ("animal", 0.07, ["{d} attenuates tubular injury in a rat model of diabetic nephropathy"], "animal", "animal study"),
+    ("pk", 0.05, ["Pharmacokinetics of {d} in healthy volunteers and in renal impairment"], "phase 1", "wrong population"),
+    ("econ", 0.06, ["Cost-effectiveness of {d} for chronic kidney disease in type 2 diabetes"], "economic evaluation", "not a primary study"),
+    ("editorial", 0.07, ["Comment: what the latest kidney trials mean for practice", "Letter: on the interpretation of composite kidney outcomes"], "editorial", "not a primary study"),
+    ("guideline", 0.04, ["Clinical practice guideline for diabetes management in chronic kidney disease"], "guideline", "not a primary study"),
+    ("other", 0.06, ["Prevalence of chronic kidney disease among adults with type 2 diabetes", "Patient-reported outcomes on dialysis: a survey"], "other", "wrong design"),
+]
+NEAR_MISS = [  # passes a careful title/abstract screen, excluded at full text
+    ("ckd_no_dm", 3, "{d} in chronic kidney disease without diabetes: a randomized controlled trial", "RCT", "wrong population (no diabetes)"),
+    ("surrogate", 4, "{d} and albuminuria over 24 weeks in type 2 diabetes and CKD: a randomized trial", "RCT", "wrong outcome (albuminuria or eGFR only)"),
+    ("pooled", 2, "Kidney outcomes with {d}: a pooled post hoc analysis of randomized trials", "pooled analysis", "pooled analysis of trials already included"),
+    ("cohort_ckd", 3, "{d} and kidney failure in type 2 diabetes and CKD: a comparative cohort study", "cohort", "not randomized"),
+    ("dpp4", 2, "{o} and kidney outcomes in type 2 diabetes and CKD: a randomized trial", "RCT", "wrong intervention"),
+    ("unavailable", 2, "{d} in diabetic nephropathy: a randomized multicentre study", "RCT", "full text not retrieved"),
+]
+REVIEW_DRUGS = ["the SGLT2 inhibitor", "SGLT2 inhibition", "Kelorin", "an SGLT2 inhibitor"]
+REVIEW_OTHER_DRUGS = ["a DPP-4 inhibitor", "a GLP-1 receptor agonist", "a sulfonylurea", "basal insulin"]
+
+
+def _doi(rng):
+    return f"10.5555/{rng.choice(['jrt', 'dkr', 'cnr', 'ijcm', 'ko', 'epl'])}.{rng.randint(2014, 2025)}.{rng.randint(1000, 9999)}"
+
+
+def _vary_title(rng, title):
+    """How the same title can come back from different databases."""
+    k = rng.random()
+    if k < 0.35:
+        return title.upper() if rng.random() < 0.3 else title.lower()
+    if k < 0.6:
+        return title + "."
+    if k < 0.7:
+        return title.replace(" and ", " & ")
+    return title
+
+
+def _abstract(design, popn, trt, comp, outcome, fu=None):
+    if design == "RCT":
+        s = f"In this randomized, {'placebo-controlled' if comp == 'placebo' else 'controlled'} trial, adults with {popn} were assigned to {trt} or {comp}."
+    elif design in ("cohort", "pooled analysis"):
+        s = f"This {design} examined adults with {popn} who used {trt} or {comp}."
+    else:
+        s = f"This {design} concerns {trt} in {popn}."
+    s += f" The main outcome was {outcome}."
+    if fu:
+        s += f" Median follow-up was {fu} years."
+    return s
+
+
+def _make_review(rng):
+    reports = []  # each: dict(report_id, study_id, kind, title, author, year, journal, doi, abstract, dbs, eligible, ta_relevant, ft_reason, registry status)
+    trials = {t[0]: t for t in EVIDENCE_TRIALS}
+    big = {"SAGE-CKD", "CORAL-2", "KELO-1", "REN-301", "NEPHRA"}
+    k = 0
+
+    def add(**r):
+        nonlocal k
+        k += 1
+        r["report_id"] = f"RPT{k:04d}"
+        reports.append(r)
+
+    pop = "type 2 diabetes and chronic kidney disease"
+    for sid, acr, author, year, arms, *_rest in EVIDENCE_TRIALS:
+        pub = _rest[-1]
+        trt = arms[1] if len(arms) == 2 else f"{arms[1]} or {arms[2]}"
+        title = f"{trt[0].upper() + trt[1:]} and kidney failure in {pop}: the {acr} randomized trial"
+        if pub:
+            dbs = ["CENTRAL"] if acr == "LUMEN" else ["MEDLINE", "Embase"] + (["CENTRAL"] if rng.random() < 0.8 else [])
+            src = "citation searching" if acr == "LUMEN" else None
+            add(study_id=sid, kind="primary", title=title, author=author, year=year,
+                journal="Revista Latinoamericana de Nefrologia" if acr == "LUMEN" else rng.choice(JOURNALS),
+                doi=_doi(rng), abstract=_abstract("RCT", pop, trt, arms[0], "kidney failure (dialysis, transplant or eGFR below 15)", "2"),
+                dbs=["other"] if src else dbs, eligible=True, ta=True, ft=None)
+            if acr in big:
+                add(study_id=sid, kind="secondary", title=f"Effects of {trt} on kidney failure by baseline eGFR: secondary analysis of the {acr} trial",
+                    author=rng.choice(SURNAMES), year=year + 1, journal=rng.choice(JOURNALS), doi=_doi(rng),
+                    abstract=_abstract("RCT", pop, trt, arms[0], "kidney failure, by baseline eGFR subgroup"), dbs=["MEDLINE", "Embase"],
+                    eligible=True, ta=True, ft=None)
+            if rng.random() < 0.5 or acr in ("ORCA", "SPRING-K"):
+                add(study_id=sid, kind="conference abstract", title=f"{acr}: {trt} reduces kidney failure in diabetic CKD",
+                    author=author, year=year - 1, journal=CONFERENCE, doi="",
+                    abstract=_abstract("RCT", pop, trt, arms[0], "kidney failure"), dbs=["Embase"], eligible=True, ta=True, ft=None)
+        if acr in ("PILOT-S", "SPRING-K", "ORCA"):
+            continue                              # small trials that were never registered
+        status = "completed, results published" if pub else "completed, no results posted"
+        add(study_id=sid, kind="registry record", title=f"{acr}: {trt} versus {arms[0]} in {pop}", author=author, year=year - 3,
+            journal="trial registry", doi="", abstract=f"Registered randomized trial. Status: {status}. Primary outcome: kidney failure.",
+            dbs=["registry"], eligible=pub, ta=True, ft=None if pub else "completed, no results available")
+    for j, (acr, trt) in enumerate([("REN-304", "Renavex"), ("KELO-4", "Kelorin"), ("SGLT-EARLY", "SGLT2 inhibitor")]):
+        add(study_id=f"CTR-2025-{j + 301:04d}", kind="registry record", title=f"{acr}: {trt} versus placebo in {pop}", author=rng.choice(SURNAMES),
+            year=2025, journal="trial registry", doi="", abstract="Registered randomized trial. Status: recruiting. Primary outcome: kidney failure.",
+            dbs=["registry"], eligible=False, ta=True, ft="ongoing")
+    for cat, count, tmpl, design, reason in NEAR_MISS:
+        for _ in range(count):
+            d = rng.choice(REVIEW_DRUGS)
+            o = rng.choice(REVIEW_OTHER_DRUGS)
+            add(study_id="", kind="primary", title=tmpl.format(d=d[0].upper() + d[1:], o=o[0].upper() + o[1:]), author=rng.choice(SURNAMES),
+                year=rng.randint(2015, 2025), journal=rng.choice(JOURNALS), doi=_doi(rng),
+                abstract=_abstract(design, pop if cat != "ckd_no_dm" else "chronic kidney disease without diabetes", d if cat != "dpp4" else o,
+                                   "placebo", "albuminuria" if cat == "surrogate" else "kidney failure"),
+                dbs=["MEDLINE", "Embase"] + (["CENTRAL"] if design == "RCT" and rng.random() < 0.6 else []),
+                eligible=False, ta=True, ft=reason)
+    shares = [o[1] for o in OTHER]
+    for _ in range(1000):
+        cat, _s, tmpls, design, reason = rng.choices(OTHER, weights=shares)[0]
+        d = rng.choice(REVIEW_DRUGS)
+        o = rng.choice(REVIEW_OTHER_DRUGS)
+        conf = rng.random() < 0.12
+        title = rng.choice(tmpls).format(d=d[0].upper() + d[1:], o=o[0].upper() + o[1:])
+        if rng.random() < 0.6:
+            title += f" ({rng.choice(['a multicentre study', 'results from ' + rng.choice(SURNAMES) + ' et al.', 'an update', 'year ' + str(rng.randint(1, 5)), 'a pilot'])})"
+        dbs = ["Embase"] if conf else [db for db, p in (("MEDLINE", 0.75), ("Embase", 0.9), ("CENTRAL", 0.3 if design == "RCT" else 0.01)) if rng.random() < p] or ["Embase"]
+        add(study_id="", kind="conference abstract" if conf else "primary", title=title, author=rng.choice(SURNAMES),
+            year=rng.randint(2014, 2025), journal=CONFERENCE if conf else rng.choice(JOURNALS), doi="" if conf else _doi(rng),
+            abstract=_abstract(design, rng.choice(["type 2 diabetes", "heart failure", "chronic kidney disease", "type 1 diabetes", pop]), d, "placebo",
+                               rng.choice(["HbA1c", "hospitalization for heart failure", "acute kidney injury", "cost per QALY", "kidney failure"])),
+            dbs=dbs, eligible=False, ta=False, ft=reason)
+    # records: one per report per database; CENTRAL drops a third of DOIs
+    recs = []
+    for r in reports:
+        for db in r["dbs"]:
+            title = r["title"] if db == "MEDLINE" or len(r["dbs"]) == 1 else _vary_title(rng, r["title"])
+            doi = "" if (db == "CENTRAL" and rng.random() < 0.33) else r["doi"]
+            recs.append([db, title, r["author"], r["year"], r["journal"], doi, r["abstract"], r])
+    order = {"MEDLINE": 0, "Embase": 1, "CENTRAL": 2, "registry": 3, "other": 4}
+    rng.shuffle(recs)
+    recs.sort(key=lambda x: order[x[0]])
+    out, truth, ta_rows, ft_rows = [], [], [], []
+    # screening decisions are made once per report (the screening tool shows duplicates as one record)
+    dec = {}
+    for r in reports:
+        rel = r["ta"]
+        r1 = (rng.random() < 0.95) if rel else (rng.random() < 0.03)
+        r2 = (rng.random() < 0.92) if rel else (rng.random() < 0.04)
+        third = "" if r1 == r2 else ("include" if rel else "exclude")
+        dec[r["report_id"]] = (r1, r2, third)
+    for i, (db, title, author, year, journal, doi, abstract, r) in enumerate(recs, start=1):
+        rid = f"R{i:05d}"
+        out.append((rid, db, title, author, year, journal, doi, abstract))
+        r1, r2, third = dec[r["report_id"]]
+        ta_rows.append((rid, "include" if r1 else "exclude", "include" if r2 else "exclude", third))
+        passed = (r1 and r2) or third == "include"
+        if passed:
+            if r["eligible"]:
+                ft_rows.append((rid, "yes", "include", "", r["study_id"]))
+            else:
+                reason = r["ft"] or "wrong population"
+                ft_rows.append((rid, "no" if reason == "full text not retrieved" else "yes",
+                                "not retrieved" if reason == "full text not retrieved" else
+                                "awaiting classification" if reason in ("completed, no results available", "ongoing") else "exclude",
+                                "" if reason == "full text not retrieved" else reason, r["study_id"]))
+        truth.append((rid, r["report_id"], r["study_id"], r["kind"], int(r["eligible"]), int(r["ta"]), r["ft"] or ""))
+    write("search_records.csv", ["record_id", "source", "title", "first_author", "year", "journal", "doi", "abstract"], out)
+    write("screening_ta.csv", ["record_id", "reviewer_1", "reviewer_2", "third_reviewer"], ta_rows)
+    write("screening_ft.csv", ["record_id", "full_text_retrieved", "decision", "reason", "study_id"], ft_rows)
+    write("review_truth.csv", ["record_id", "report_id", "study_id", "kind", "eligible", "relevant_at_title_abstract", "full_text_reason"], truth, TRUTH)
+
+
+def _make_rob(rng):
+    """RoB 2 for the kidney-failure result of each published trial; ROBINS-I V2 for three cohort studies."""
+    levels = ["low", "some concerns", "high"]
+    true = {}
+    for sid, acr, *_r in EVIDENCE_TRIALS:
+        if not _r[-1]:
+            continue
+        d = ["low"] * 5
+        if acr == "PILOT-S":
+            d = ["high", "some concerns", "low", "low", "low"]
+        elif acr == "SPRING-K":
+            d = ["some concerns", "high", "low", "low", "some concerns"]
+        elif acr == "ORCA":
+            d = ["low", "low", "some concerns", "low", "low"]
+        elif acr == "KS-HEAD":
+            d = ["low", "some concerns", "low", "low", "low"]
+        elif acr == "LUMEN":
+            d = ["some concerns", "low", "low", "low", "low"]
+        true[sid] = (acr, d)
+    rows = []
+    for sid, (acr, d) in true.items():
+        for rev, p in (("reviewer_1", 0.08), ("reviewer_2", 0.12)):
+            j = [x if rng.random() > p else levels[1] if x != levels[1] else rng.choice([levels[0], levels[2]]) for x in d]
+            ov = "high" if "high" in j else ("some concerns" if "some concerns" in j else "low")
+            if rev == "reviewer_2" and acr == "ORCA":
+                ov = "low"                     # a reviewer who overlooked a domain when judging overall
+            rows.append((sid, acr, rev) + tuple(j) + (ov,))
+        ov = "high" if "high" in d else ("some concerns" if "some concerns" in d else "low")
+        rows.append((sid, acr, "consensus") + tuple(d) + (ov,))
+    write("rob2_assessments.csv", ["study_id", "acronym", "assessor", "d1_randomization", "d2_deviations", "d3_missing_data",
+                                   "d4_outcome_measurement", "d5_reported_result", "overall_reported"], rows)
+    write("robins_i_assessments.csv",
+          ["study", "design", "comparison", "hr", "lower_95", "upper_95", "d1_confounding", "d2_classification", "d3_selection",
+           "d4_missing_data", "d5_outcome_measurement", "d6_reported_result", "notes"],
+          [("Abara 2021", "cohort (US insurance claims)", "SGLT2 inhibitor vs DPP-4 inhibitor", "0.70", "0.58", "0.85", "serious", "low", "low",
+            "moderate", "low", "moderate", "adjusted for measured baseline confounders; no data on albuminuria"),
+           ("Lambert 2022", "cohort (Nordic registries)", "SGLT2 inhibitor vs DPP-4 inhibitor", "0.62", "0.49", "0.78", "moderate", "low", "moderate",
+            "low", "low", "low", "active comparator, new users, propensity-score weighting"),
+           ("Ortiz 2023", "cohort (provincial claims, Canada)", "SGLT2 inhibitor users vs non-users", "0.48", "0.37", "0.62", "serious", "serious",
+            "critical", "moderate", "low", "moderate", "follow-up starts at diagnosis; users had to survive until their first prescription")])
+
+
+# ---------------------------------------------------------------------------
+# Module 7, Days 85-88: a published baseline table for NEPHRA (population adjustment, Day 86) and the
+# trial-level data for evaluating eGFR slope as a surrogate for kidney failure (Day 87). All invented.
+SURROGATE_B = -0.40          # true log HR for kidney failure per 1 mL/min/1.73 m2/year slower decline
+SURROGATE_SIGMA = 0.05       # true trial-level scatter around the line (log HR)
+SURROGATE_HISTORY = [        # older invented trials: class, acronym, year, n per arm, true slope effect
+    ("ACE inhibitor or ARB", "RAS-1", 2004, 750, 0.90), ("ACE inhibitor or ARB", "RAS-2", 2006, 900, 0.70),
+    ("ACE inhibitor or ARB", "RAS-3", 2008, 600, 1.10), ("ACE inhibitor or ARB", "RAS-4", 2011, 1100, 0.60),
+    ("Intensive blood pressure control", "BP-LOW", 2012, 1300, 0.20), ("Intensive blood pressure control", "BP-TARGET", 2015, 1000, 0.35),
+    ("Low-protein diet", "DIET-K", 2009, 400, 0.30), ("Low-protein diet", "DIET-2", 2013, 350, 0.10),
+    ("Endarin (endothelin antagonist)", "END-1", 2017, 1400, 0.75), ("Endarin (endothelin antagonist)", "END-2", 2019, 900, 0.55),
+    ("Oxavir (antioxidant)", "OXA-1", 2016, 500, 1.60), ("Oxavir (antioxidant)", "OXA-2", 2018, 700, 1.40)]
+
+
+def make_days_85_88():
+    """Module 7, Days 85-88 (course values, invented):
+    - nephra_baseline.csv: NEPHRA's published baseline characteristics (age, eGFR, sex), the aggregate data
+      a sponsor holding REN-301's individual data would match to.
+    - surrogate_trials.csv: treatment effects on the 3-year total eGFR slope (mean difference, mL/min/1.73 m2
+      per year, positive = slower decline) and on kidney failure (HR) for the 18 contrasts of the evidence
+      base and 12 older trials of other interventions, plus REN-305 (Renavex in earlier CKD, slope only).
+      True relation: log HR = -0.40 x slope effect + N(0, 0.05^2), for every class except Oxavir, whose
+      acute haemodynamic eGFR rise improves the slope without protecting the kidney (true log HR +0.05).
+      Evidence-base contrasts use their published HRs; their slope effects come from the true log HR
+      (without the design bias, which only affects kidney-failure ascertainment) through the same line.
+      Slope SE = 3.2 x sqrt(2 / n per arm) (patient-level SD of 3-year total slopes about 3.2).
+    Truth: surrogate_truth.csv (true slope effects and log HRs)."""
+    rng = random.Random(SEED + 85)
+    ages = [min(85, max(40, rng.gauss(63, 9))) for _ in range(1800)]
+    egfrs = [rng.uniform(42, 60) for _ in range(1800)]
+    male = sum(rng.random() < 0.55 for _ in range(1800))
+    m = lambda x: sum(x) / len(x)
+    sd = lambda x: math.sqrt(sum((v - m(x)) ** 2 for v in x) / (len(x) - 1))
+    write("nephra_baseline.csv", ["characteristic", "statistic", "value"],
+          [("patients randomized", "n", 1800), ("age, years", "mean", f"{m(ages):.1f}"), ("age, years", "sd", f"{sd(ages):.1f}"),
+           ("eGFR, mL/min/1.73 m2", "mean", f"{m(egfrs):.1f}"), ("eGFR, mL/min/1.73 m2", "sd", f"{sd(egfrs):.1f}"),
+           ("male", "percent", f"{100 * male / 1800:.1f}"), ("eligibility: eGFR", "range", "40-60"), ("region", "", "Europe")])
+    truth = {(r["acronym"], r["treatment"]): r for r in read_csv_rows(os.path.join(TRUTH, "evidence_truth.csv"))}
+    rows, trows = [], []
+    for h in read_csv_rows(os.path.join(HERE, "evidence_hr.csv")):
+        t = truth[(h["acronym"], h["treatment"])]
+        theta = float(t["true_log_hr_vs_first_arm"]) - float(t["bias"])
+        eps = rng.gauss(0, SURROGATE_SIGMA)
+        s_true = (theta - eps) / SURROGATE_B
+        n_arm = int(t["n"])
+        se = 3.2 * math.sqrt(2 / n_arm)
+        cls = {"SGLT2 inhibitor": "SGLT2 inhibitor", "Kelorin": "Kelorin", "Renavex": "Renavex", "Renavex + SGLT2 inhibitor": "Renavex"}[h["treatment"]]
+        tr = next(r for r in read_csv_rows(os.path.join(HERE, "evidence_trials.csv")) if r["acronym"] == h["acronym"])
+        rows.append((h["acronym"], tr["year"], cls, h["treatment"], h["comparator"], n_arm, f"{s_true + rng.gauss(0, se):.2f}", f"{se:.2f}",
+                     h["hr"], h["lower_95"], h["upper_95"]))
+        trows.append((h["acronym"], h["treatment"], f"{s_true:.4f}", f"{theta:.4f}"))
+    for cls, acr, year, n_arm, s_true in SURROGATE_HISTORY:
+        theta = 0.05 if cls.startswith("Oxavir") else SURROGATE_B * s_true + rng.gauss(0, SURROGATE_SIGMA)
+        se = 3.2 * math.sqrt(2 / n_arm)
+        rate0 = 0.045
+        e0 = _binomial(rng, n_arm, 1 - math.exp(-rate0 * 3))
+        e1 = _binomial(rng, n_arm, 1 - math.exp(-rate0 * math.exp(theta) * 3))
+        lhr = math.log(e1 / e0); sel = math.sqrt(1 / e1 + 1 / e0)
+        rows.append((acr, year, cls, cls.split(" (")[0], "placebo or usual care", n_arm, f"{s_true + rng.gauss(0, se):.2f}", f"{se:.2f}",
+                     f"{math.exp(lhr):.2f}", f"{math.exp(lhr - 1.96 * sel):.2f}", f"{math.exp(lhr + 1.96 * sel):.2f}"))
+        trows.append((acr, cls, f"{s_true:.4f}", f"{theta:.4f}"))
+    s_true = KF_BETA["renavex"] / SURROGATE_B
+    se = 3.2 * math.sqrt(2 / 600)
+    rows.append(("REN-305", 2026, "Renavex", "Renavex", "placebo", 600, f"{s_true + rng.gauss(0, se):.2f}", f"{se:.2f}", "", "", ""))
+    trows.append(("REN-305", "Renavex", f"{s_true:.4f}", f"{KF_BETA['renavex']:.4f}"))
+    write("surrogate_trials.csv", ["acronym", "year", "class", "treatment", "comparator", "n_per_arm", "slope_diff", "slope_se", "hr_kf", "lower_95", "upper_95"], rows)
+    write("surrogate_truth.csv", ["acronym", "treatment", "true_slope_diff", "true_log_hr"], trows, TRUTH)
+    print(f"  Days 85-88: NEPHRA baseline table; {len(rows)} trial contrasts for surrogate evaluation")
+
+
+def make_day_89():
+    """Module 7, Day 89 (course values, invented; no random numbers): equity_inputs.csv for a distributional
+    cost-effectiveness analysis by income quintile (1 = lowest income) in Ontario and Quebec:
+    - qale: quality-adjusted life expectancy at birth (course values with an 8.5-year gap, of the order seen in
+      Canadian and English estimates; not Statistics Canada figures);
+    - population: people in each fifth (course value: 25 million in the two provinces, 5 million per fifth);
+    - opportunity_cost_share: the share of health displaced by extra spending that falls on each fifth (course
+      assumption, shaped like the English estimates of Love-Koh and colleagues, 2020: 26% to the most deprived
+      fifth, 14% to the least)."""
+    write("equity_inputs.csv", ["income_quintile", "qale", "population", "opportunity_cost_share", "source"],
+          [(1, "62.0", 5000000, "0.26", "course values"), (2, "65.0", 5000000, "0.22", "course values"),
+           (3, "67.0", 5000000, "0.20", "course values"), (4, "69.0", 5000000, "0.18", "course values"),
+           (5, "70.5", 5000000, "0.14", "course values")])
+    print("  Day 89: equity inputs by income quintile (QALE, population, opportunity-cost shares)")
+
 
 if __name__ == "__main__":
     make_days_01_03()
@@ -2264,4 +2698,7 @@ if __name__ == "__main__":
     make_days_64_66()
     make_days_67_69()
     make_days_74_76()
+    make_days_81_84()
+    make_days_85_88()
+    make_day_89()
     print("Corridor Health data written to", HERE)
