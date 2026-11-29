@@ -64,10 +64,10 @@ function toMinutes(t: string) {
 
 function kindOf(label: string): Block["kind"] {
   const l = label.toLowerCase();
-  if (l.startsWith("break")) return "break";
-  if (l.includes("français") || l.includes("french")) return "french";
+  if (l.startsWith("break") || l.startsWith("pause")) return "break";
+  if (l.startsWith("bloc français") || l.includes("french")) return "french";
   if (l.includes("commit")) return "commit";
-  if (l.includes("mini-project") || l.includes("capstone")) return "project";
+  if (l.includes("mini-project") || l.includes("mini-projet") || l.includes("capstone")) return "project";
   return "lesson";
 }
 

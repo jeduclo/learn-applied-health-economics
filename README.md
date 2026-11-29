@@ -4,6 +4,5 @@ A Next.js site for the 100-day course. It reads the lesson notes (Markdown) and 
 
 
 
-git add .
-git commit -m "Course site: Days 1-3"
+
 
