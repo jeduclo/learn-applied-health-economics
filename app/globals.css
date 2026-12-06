@@ -247,3 +247,9 @@ h1, h2, h3 { line-height: 1.25; }
 .footer-note { color: var(--muted); font-size: 0.8rem; margin-top: 50px; }
 @media (max-width: 760px) { .toc ul { columns: 1; } }
 .outcomes code { background: var(--inline-code); padding: 1px 6px; border-radius: 5px; font-size: 0.88em; }
+
+/* Setup page links */
+.side-link.start { color: var(--accent); font-weight: 600; }
+.cta { display: inline-block; margin-top: 14px; padding: 10px 16px; border-radius: 8px; background: var(--accent); color: #fff !important; font-weight: 600; text-decoration: none; }
+.cta:hover { filter: brightness(1.08); }
+.setup-note { border-left: 3px solid var(--accent); padding: 8px 12px; background: var(--panel, transparent); border-radius: 4px; }

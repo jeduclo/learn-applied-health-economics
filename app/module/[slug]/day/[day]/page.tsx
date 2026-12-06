@@ -48,6 +48,9 @@ export default async function DayPage({ params }: { params: Promise<{ slug: stri
         <h1>{titleOf(n)}</h1>
         {day?.intro && <div className="lead"><Markdown source={day.intro} /></div>}
       </div>
+      {n === 1 && (
+        <p className="setup-note">New here? <Link href="/setup">Set up your computer first</Link>: about an hour, once, in GitHub Codespaces or on Windows.</p>
+      )}
       <Video url={VIDEOS[n]} day={n} />
       {day ? (
         <>

@@ -28,6 +28,8 @@ export const COURSE = {
   subtitle:
     "A 100-day course for the Quebec–Ontario corridor: from administrative health data to causal evidence, cost-effectiveness models and a bilingual HTA dossier.",
   totalDays: 100,
+  // The GitHub repository students copy on the setup page (change to your own).
+  repoUrl: "https://github.com/YOUR-GITHUB-NAME/corridor-health",
 };
 
 export const MODULES: Module[] = [

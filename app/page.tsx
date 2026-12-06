@@ -12,6 +12,7 @@ export default function Home() {
         <div className="eyebrow">Quebec–Ontario corridor · 100 days · ~5 h a day + 30 min French</div>
         <h1>{COURSE.title}</h1>
         <p className="lead">{COURSE.subtitle}</p>
+        <Link href="/setup" className="cta">Start here: set up your computer (Codespaces or Windows) →</Link>
         <div className="stats">
           <div><b>{COURSE.totalDays}</b><span>days</span></div>
           <div><b>{MODULES.length}</b><span>modules</span></div>

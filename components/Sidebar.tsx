@@ -22,6 +22,7 @@ export default function Sidebar({ data }: { data: SidebarData }) {
         <div className="progress-bar"><div style={{ width: `${pct}%` }} /></div>
       </div>
       <Link href="/" className={`side-link ${pathname === "/" ? "active" : ""}`}>Overview</Link>
+      <Link href="/setup" className={`side-link start ${pathname === "/setup" ? "active" : ""}`}>Start here: setup</Link>
       <Link href="/course-data" className={`side-link ${pathname === "/course-data" ? "active" : ""}`}>Course data</Link>
       {data.parts.map((p) => (
         <div key={p.id} className="side-part">

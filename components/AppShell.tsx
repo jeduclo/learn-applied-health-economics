@@ -27,6 +27,7 @@ export default function AppShell({ data, children }: { data: SidebarData; childr
         </Link>
         <nav className="top-links">
           <Link href="/">Overview</Link>
+          <Link href="/setup">Setup</Link>
           <Link href="/course-data">Course data</Link>
         </nav>
         <ThemeToggle />
